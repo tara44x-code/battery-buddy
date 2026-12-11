@@ -13,7 +13,30 @@ data class BatteryState(
     val full: Boolean = false,
     val currentMa: Int = 0,
     val tempC: Float = 0f,
+    val voltageMv: Int = 0,
+    /** Minutes until full, or -1 when unknown / not charging. */
+    val minutesToFull: Int = -1,
 ) {
+    val watts: Float get() = currentMa * voltageMv / 1_000_000f
+
+    fun wattsText() = String.format(java.util.Locale.US, "%.1fW", watts)
+
+    fun timeText(): String = when {
+        !charging -> ""
+        full || level >= 100 -> "مكتمل"
+        minutesToFull < 0 -> "..."
+        minutesToFull < 60 -> "${minutesToFull}د"
+        else -> "${minutesToFull / 60}س ${minutesToFull % 60}د"
+    }
+
+    /** The short line shown under the character, by the user's choice. */
+    fun infoLine(mode: String): String = if (!charging) "" else when (mode) {
+        "ma" -> "$currentMa mA"
+        "w" -> wattsText()
+        "time" -> timeText()
+        else -> ""
+    }
+
     val mood: Mood
         get() = when {
             charging && (full || level >= 100) -> Mood.CHEER
@@ -57,7 +80,26 @@ object Battery {
         val level = if (lvl < 0) 0 else (lvl * 100 / scale)
         val charging = plugged != 0 || status == BatteryManager.BATTERY_STATUS_CHARGING
         val full = status == BatteryManager.BATTERY_STATUS_FULL
-        return BatteryState(level, charging, full, if (charging) currentMa(ctx) else 0, temp)
+        val mv = i.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0).let { if (it in 1..100) it * 1000 else it }
+        val ma = if (charging) currentMa(ctx) else 0
+        return BatteryState(level, charging, full, ma, temp, mv, if (charging) minutesToFull(ctx, level, ma) else -1)
+    }
+
+    /**
+     * Android's own estimate first; otherwise remaining capacity / current.
+     */
+    fun minutesToFull(ctx: Context, level: Int, ma: Int): Int {
+        val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return -1
+        val ms = bm.computeChargeTimeRemaining()
+        if (ms > 0) return (ms / 60_000).toInt()
+        if (ma < 50 || level <= 0 || level >= 100) return -1
+        val counter = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER) // µAh
+        if (counter <= 0 || counter == Int.MIN_VALUE) return -1
+        val nowMah = counter / 1000f
+        val fullMah = nowMah * 100f / level
+        val left = (fullMah - nowMah).coerceAtLeast(0f)
+        // charging slows down near the top, so pad the estimate a little
+        return (left / ma * 60f * 1.15f).toInt()
     }
 
     /**

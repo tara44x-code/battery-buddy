@@ -24,6 +24,7 @@ class CharacterPainter {
         }
     }
 
+    private val hero = HeroPainter()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -111,6 +112,7 @@ class CharacterPainter {
      * @param sp  seconds per leg swing (smaller = faster)
      */
     fun figure(cv: Canvas, who: String, mood: Mood, t: Float, sp: Float) {
+        if (who in HeroPainter.IDS) { hero.figure(cv, who, mood, t, sp); return }
         val (b, w) = palette(who).let { it[0] to it[1] }
         val legFill = if (who == "bat") INK else b
         val run = mood == Mood.RUN
@@ -152,6 +154,26 @@ class CharacterPainter {
         head(cv, who, mood)
         cv.restore()
         cv.restore()
+    }
+
+    /**
+     * What peeks over the battery, in the battery sticker's 100x76 unit box.
+     * The battery itself is drawn afterwards and hides the lower part.
+     */
+    fun peek(cv: Canvas, who: String, mood: Mood, t: Float) {
+        if (who in HeroPainter.IDS) {
+            cv.save()
+            cv.clipRect(0f, -20f, 100f, 44f)
+            cv.translate(-2.4f, -11f); cv.scale(1.8f, 1.8f)
+            hero.figure(cv, who, Mood.IDLE, t, 1f)
+            cv.restore()
+        } else {
+            val headMood = if (mood == Mood.RUN) Mood.IDLE else mood
+            val bob = if (mood == Mood.CHEER) -3f * (0.5f - 0.5f * cosw(t, 0.6f)) else 0f
+            cv.save(); cv.translate(26f, 6f + bob); cv.scale(1.05f, 1.05f)
+            head(cv, who, headMood)
+            cv.restore()
+        }
     }
 
     /** Smooth -1..1 wave with a half period of [half] seconds (like CSS alternate). */

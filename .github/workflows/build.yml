@@ -26,8 +26,15 @@ jobs:
       - name: Build
         run: gradle :app:assembleRelease --stacktrace
 
-      - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk BatteryBuddy.apk
+      - name: Rename APK + version file
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk BatteryBuddy.apk
+          NOTES=$(printf '%s' "$MSG" | head -n 1)
+          jq -n --argjson code ${{ github.run_number }} --arg name "1.${{ github.run_number }}" --arg notes "$NOTES" \
+            '{code: $code, name: $name, notes: $notes}' > version.json
+          cat version.json
 
       - uses: actions/upload-artifact@v4
         with:
@@ -39,7 +46,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest BatteryBuddy.apk \
+          gh release create latest BatteryBuddy.apk version.json \
             --title "Battery Buddy (آخر نسخة)" \
-            --notes "نسخة ${{ github.run_number }} — نزّل BatteryBuddy.apk ونصّبه على هاتفك." \
+            --notes "نسخة 1.${{ github.run_number }} — نزّل BatteryBuddy.apk ونصّبه على هاتفك. التطبيق يتحدّث لحاله بعدها." \
             --target ${{ github.sha }}

@@ -21,8 +21,22 @@ abstract class BaseSticker(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs
         set(v) { field = v; invalidate() }
     var color = Prefs.COLORS[0]
         set(v) { field = v; invalidate() }
-    var showMa = true
+    /** ma | w | time | none: what the small line under the character shows. */
+    var info = "ma"
         set(v) { field = v; invalidate() }
+
+    /** Drag mode: draws a dashed frame so the user sees what they are moving. */
+    var editing = false
+        set(v) { field = v; invalidate() }
+    private val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.parseColor("#FF5D8F")
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(14f, 10f), 0f)
+    }
+
+    override fun draw(c: Canvas) {
+        super.draw(c)
+        if (editing) c.drawRect(2f, 2f, width - 2f, height - 2f, frame)
+    }
 
     /** False while the screen is off, so nothing animates in the pocket. */
     var running = true
@@ -38,6 +52,13 @@ abstract class BaseSticker(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs
     protected val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = CharacterPainter.INK
         textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+
+    /** White outline behind small text so it reads on dark status bars too. */
+    protected val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 2.4f
+        strokeJoin = Paint.Join.ROUND; textAlign = Paint.Align.CENTER
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
 
@@ -128,7 +149,8 @@ class CharacterSticker @JvmOverloads constructor(ctx: Context, attrs: AttributeS
         fitUnits(c, 76f, 74f)
         val mood = state.mood
         val custom = currentDrawable()
-        val maLine = state.charging && showMa
+        val line = state.infoLine(info)
+        val maLine = line.isNotEmpty()
 
         if (custom != null) {
             drawFit(c, custom, 0f, 0f, 76f, if (maLine) 63f else 74f)
@@ -138,7 +160,8 @@ class CharacterSticker @JvmOverloads constructor(ctx: Context, attrs: AttributeS
                 c.save()
                 c.clipRect(8f, 55f, 68f, 64f)
                 val shift = -((t / (swing * 2)) % 1f) * 12f
-                p.style = Paint.Style.FILL; p.color = Color.parseColor("#CFD3DD")
+                p.style = Paint.Style.FILL
+                p.color = HeroPainter.LOOKS[who]?.rim?.let { (it and 0x00FFFFFF) or 0x88000000.toInt() } ?: Color.parseColor("#CFD3DD")
                 for (i in 0 until 9) {
                     val x = 4f + i * 12 + shift
                     rr.set(x, 57f, x + 9f, 62f); c.drawRoundRect(rr, 1.5f, 1.5f, p)
@@ -166,7 +189,9 @@ class CharacterSticker @JvmOverloads constructor(ctx: Context, attrs: AttributeS
         }
         if (maLine) {
             text.textSize = 9f
-            c.drawText("${state.currentMa} mA", 38f, 72f, text)
+            halo.textSize = 9f
+            c.drawText(line, 38f, 72f, halo)
+            c.drawText(line, 38f, 72f, text)
         }
         c.restore()
 
@@ -201,11 +226,7 @@ class BatterySticker @JvmOverloads constructor(ctx: Context, attrs: AttributeSet
         if (custom != null) {
             drawFit(c, custom, 14f, 0f, 86f, 44f)
         } else {
-            val headMood = if (mood == Mood.RUN) Mood.IDLE else mood
-            val bob = if (mood == Mood.CHEER) -3f * (0.5f - 0.5f * kotlin.math.cos(t / 0.6f * Math.PI.toFloat())) else 0f
-            c.save(); c.translate(26f, 6f + bob); c.scale(1.05f, 1.05f)
-            painter.head(c, who, headMood)
-            c.restore()
+            painter.peek(c, who, mood, t)
         }
 
         // shell
@@ -233,7 +254,7 @@ class BatterySticker @JvmOverloads constructor(ctx: Context, attrs: AttributeSet
         c.restore()
 
         // paws
-        if (custom == null && who != "bat") {
+        if (custom == null && who != "bat" && who !in HeroPainter.IDS) {
             for (x in floatArrayOf(44f, 64f)) {
                 rr.set(x - 5f, 37.5f, x + 5f, 44.5f)
                 p.style = Paint.Style.FILL; p.color = Color.WHITE; c.drawOval(rr, p)
@@ -246,6 +267,6 @@ class BatterySticker @JvmOverloads constructor(ctx: Context, attrs: AttributeSet
         c.drawText("$bolt${state.level}%", 48f, 61.5f, text)
         c.restore()
 
-        if (state.charging || (custom == null && mood == Mood.CHEER)) tick()
+        if (state.charging || (custom == null && (mood == Mood.CHEER || who in HeroPainter.IDS))) tick(fast = state.charging)
     }
 }

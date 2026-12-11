@@ -23,9 +23,15 @@ object Media {
     fun has(ctx: Context, slot: Slot) = file(ctx, slot).let { it.exists() && it.length() > 0 }
 
     /** Copies the picked file into the app so it keeps working after the picker closes. */
-    fun save(ctx: Context, slot: Slot, uri: Uri): Result<Unit> = runCatching {
+    fun save(ctx: Context, slot: Slot, uri: Uri): Result<Unit> =
+        saveStream(ctx, slot) { ctx.contentResolver.openInputStream(uri) }
+
+    fun saveFile(ctx: Context, slot: Slot, f: File): Result<Unit> =
+        saveStream(ctx, slot) { f.inputStream() }
+
+    private fun saveStream(ctx: Context, slot: Slot, open: () -> java.io.InputStream?): Result<Unit> = runCatching {
         val tmp = File(ctx.filesDir, "media_${slot.key}.tmp")
-        ctx.contentResolver.openInputStream(uri).use { input ->
+        open().use { input ->
             requireNotNull(input) { "ما كدرت أفتح الملف" }
             tmp.outputStream().use { out ->
                 val buf = ByteArray(64 * 1024)

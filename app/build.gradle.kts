@@ -11,8 +11,10 @@ android {
         applicationId = "com.batterybuddy.app"
         minSdk = 28
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        // every GitHub build gets a higher number, so the app can tell when an update exists
+        val build = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionCode = build
+        versionName = "1.$build"
     }
 
     signingConfigs {
