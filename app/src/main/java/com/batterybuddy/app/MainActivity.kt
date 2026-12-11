@@ -55,6 +55,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var updateText: TextView
     private lateinit var updateBtn: Button
     private var updateInfo: Updater.Info? = null
+    private var peakW = 0f
+    private var peakMa = 0
 
     private val ink get() = ContextCompat.getColor(this, R.color.ink)
     private val mut get() = ContextCompat.getColor(this, R.color.mut)
@@ -100,6 +102,7 @@ class MainActivity : AppCompatActivity() {
         buildInfoCard()
         buildPlaceCard()
         buildChargingCard()
+        buildCalibrationCard()
         buildAlertsCard()
         buildHideCard()
         buildStoreCard()
@@ -309,6 +312,18 @@ class MainActivity : AppCompatActivity() {
         addFull(c, button("🔊 اسمع الأصوات") { previewSounds() })
     }
 
+    private fun buildCalibrationCard() {
+        val c = card(
+            "⚙️ معايرة القراءة",
+            "الأرقام هنا هي القدرة اللي داخلة للبطارية، وهي دائماً أقل من رقم الشاحن (80W مثلاً)، " +
+                "وتنزل كلما امتلت البطارية أو سخن الهاتف. للمعايرة: اشحن والبطارية تحت 30% والشاشة مطفية دقيقة، " +
+                "بعدين قارن «أعلى قراءة» برقم شاحنك.",
+        )
+        switchRow(c, "بطارية مزدوجة الخلايا (×2) — أغلب هواتف 65W وفوق", Prefs.DUAL, Prefs.dual(prefs)) { peakW = 0f; peakMa = 0 }
+        seekRow(c, 50, 300, Prefs.cal(prefs), Prefs.CAL) { "تصحيح إضافي: ×${"%.2f".format(Locale.US, it / 100f)}" }
+        addFull(c, button("تصفير أعلى قراءة") { peakW = 0f; peakMa = 0; updateLive() })
+    }
+
     private fun buildAlertsCard() {
         val c = card("التنبيهات الذكية")
         val ask: (Boolean) -> Unit = { on -> if (on) askNotifications() }
@@ -361,6 +376,7 @@ class MainActivity : AppCompatActivity() {
             row.addView(del, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)).apply { marginStart = dp(6) })
             c.addView(row)
         }
+        addFull(c, button("🔗 إضافة من رابط", primary = true) { importFromLink() })
         addFull(c, button("🗑 حذف كل ستيكراتي") {
             Slot.values().forEach { Media.clear(this, it) }
             refreshSlots(); prevChar.reloadMedia(); prevBat.reloadMedia()
@@ -385,7 +401,10 @@ class MainActivity : AppCompatActivity() {
         prevChar.state = s; prevBat.state = s
         val sb = StringBuilder("🔋 ${s.level}%   🌡 ${"%.1f".format(Locale.US, s.tempC)}°")
         if (s.charging) {
+            if (s.watts > peakW) peakW = s.watts
+            if (s.currentMa > peakMa) peakMa = s.currentMa
             sb.append("\n⚡ ${s.currentMa} mA · ${s.wattsText()} — الشحن ${s.speedLabel}")
+            sb.append("\n📈 أعلى قراءة: ${"%.1f".format(Locale.US, peakW)}W · $peakMa mA")
             val tt = s.timeText()
             if (tt.isNotEmpty()) sb.append(if (tt == "مكتمل") "\n✅ الشحن مكتمل" else "\n⏱ يكمل بعد $tt")
         } else sb.append("\nالشاحن غير مشبوك")
@@ -557,6 +576,49 @@ class MainActivity : AppCompatActivity() {
                     .setNegativeButton("إغلاق", null).show()
             }.onFailure { toast("ما كدرت أفتح المتجر. تأكد من الإنترنت.") }
         }
+    }
+
+    /** Paste a direct GIF / WebP / PNG link and put it in a slot. */
+    private fun importFromLink() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
+        val input = android.widget.EditText(this).apply {
+            hint = "https://...gif"
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+            textSize = 16f
+            val clip = (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip
+            val pasted = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString()?.trim()
+            if (pasted != null && pasted.startsWith("http")) setText(pasted)
+        }
+        box.addView(input)
+        box.addView(text("الرابط لازم يكون للصورة نفسها: اضغط مطولاً على الـGIF ← «نسخ عنوان الصورة».\nحتى تكون بدون خلفية دوّر على «Stickers» بموقع GIPHY أو Tenor.", 13f, mut).apply { setPadding(0, dp(8), 0, dp(8)) })
+        box.addView(text("حطه بـ:", 14f, ink, bold = true))
+        val group = android.widget.RadioGroup(this)
+        Slot.values().forEachIndexed { i, sl ->
+            group.addView(android.widget.RadioButton(this).apply { id = 1000 + i; text = sl.title; textSize = 15f })
+        }
+        group.check(1000)
+        box.addView(group)
+        AlertDialog.Builder(this)
+            .setTitle("🔗 إضافة من رابط")
+            .setView(box)
+            .setPositiveButton("تنزيل") { _, _ ->
+                val url = input.text.toString().trim()
+                if (!url.startsWith("http")) { toast("الرابط غلط"); return@setPositiveButton }
+                val slot = Slot.values()[(group.checkedRadioButtonId - 1000).coerceIn(0, Slot.values().size - 1)]
+                toast("يتنزل...")
+                Net.async({
+                    val f = java.io.File(cacheDir, "link_download")
+                    Net.download(url, f)
+                    val r = Media.saveFile(this, slot, f)
+                    f.delete()
+                    r.getOrElse { throw IllegalStateException("هذا مو رابط صورة. انسخ «عنوان الصورة» مو رابط الصفحة.") }
+                }) { r ->
+                    r.onSuccess { toast("تم ✅ ${slot.title}"); refreshSlots(); prevChar.reloadMedia(); prevBat.reloadMedia() }
+                        .onFailure { toast(it.message ?: "فشل التنزيل") }
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
     private fun installPack(p: PackStore.Pack) {

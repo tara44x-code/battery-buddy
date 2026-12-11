@@ -48,7 +48,12 @@ data class BatteryState(
 
     /** 1..4 bars of charging speed, 0 when not charging. */
     val speedBars: Int
-        get() = if (!charging) 0 else when {
+        get() = if (!charging) 0 else if (voltageMv > 0) when {
+            watts < 7f -> 1
+            watts < 15f -> 2
+            watts < 30f -> 3
+            else -> 4
+        } else when {
             currentMa < 900 -> 1
             currentMa < 2000 -> 2
             currentMa < 3500 -> 3
@@ -61,7 +66,7 @@ data class BatteryState(
             1 -> "بطيء"
             2 -> "عادي"
             3 -> "سريع"
-            else -> "سريع جداً"
+            else -> if (watts >= 45f) "خارق ⚡" else "سريع جداً"
         }
 }
 
@@ -112,6 +117,7 @@ object Battery {
         if (raw == Int.MIN_VALUE || raw == 0) return 0
         val a = abs(raw.toLong())
         val ma = if (a > 20_000) a / 1000 else a
-        return ma.toInt().coerceIn(0, 20_000)
+        val k = Prefs.currentFactor(Prefs.get(ctx))
+        return (ma * k).toInt().coerceIn(0, 40_000)
     }
 }

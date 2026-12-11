@@ -29,6 +29,8 @@ object Prefs {
     const val ALERT_FULL = "alert_full"
     const val ALERT_TEMP = "alert_temp"
     const val TEMP_MAX = "temp_max"
+    const val DUAL = "dual_cell"        // phone reports half the current (two cells)
+    const val CAL = "calibration"       // extra multiplier in percent, 50..300
 
     val COLORS = listOf(
         "#F7A8C0", "#FF5D8F", "#FF3B3B", "#FF8A3D", "#FFC93C", "#C6F432",
@@ -66,4 +68,9 @@ object Prefs {
     fun alertFull(p: SharedPreferences) = p.getBoolean(ALERT_FULL, true)
     fun alertTemp(p: SharedPreferences) = p.getBoolean(ALERT_TEMP, true)
     fun tempMax(p: SharedPreferences) = p.getInt(TEMP_MAX, 42)
+    fun dual(p: SharedPreferences) = p.getBoolean(DUAL, false)
+    fun cal(p: SharedPreferences) = p.getInt(CAL, 100)
+
+    /** What the raw current from Android gets multiplied by. */
+    fun currentFactor(p: SharedPreferences) = (if (dual(p)) 2f else 1f) * cal(p) / 100f
 }
