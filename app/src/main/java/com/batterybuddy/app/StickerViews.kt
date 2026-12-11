@@ -58,7 +58,12 @@ abstract class BaseSticker(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs
         }
     }
 
-    override fun verifyDrawable(d: Drawable): Boolean = media.containsValue(d) || super.verifyDrawable(d)
+    override fun verifyDrawable(d: Drawable): Boolean {
+        // may be called from View's constructor before our fields exist
+        @Suppress("SENSELESS_COMPARISON", "UNNECESSARY_SAFE_CALL")
+        val m: Map<Slot, Drawable>? = media
+        return (m != null && m.containsValue(d)) || super.verifyDrawable(d)
+    }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); syncAnim() }
     override fun onDetachedFromWindow() {
@@ -93,8 +98,9 @@ abstract class BaseSticker(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs
     protected val swing: Float
         get() = 1.1f - ((state.currentMa.coerceIn(200, 5000) - 200) / 4800f) * 0.85f
 
-    protected fun tick() {
-        if (running && isShown) postInvalidateDelayed(33)
+    /** Schedules the next frame: 30fps for running/charging, 15fps for calm moods. */
+    protected fun tick(fast: Boolean = true) {
+        if (running && isShown) postInvalidateDelayed(if (fast) 33 else 66)
     }
 }
 
@@ -165,7 +171,7 @@ class CharacterSticker @JvmOverloads constructor(ctx: Context, attrs: AttributeS
         c.restore()
 
         val animatedBuiltIn = custom == null && mood != Mood.TIRED
-        if (animatedBuiltIn) tick()
+        if (animatedBuiltIn) tick(fast = mood == Mood.RUN || mood == Mood.CHEER)
     }
 }
 
