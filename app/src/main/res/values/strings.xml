@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Battery Buddy</string>
+    <string name="service_label">Battery Buddy — ستيكر الشحن</string>
+    <string name="service_desc">يعرض ستيكر متحرك فوق شريط الحالة يبين نسبة البطارية وسرعة الشحن. التطبيق ما يقرأ محتوى الشاشة ولا يجمع أي بيانات.</string>
+</resources>

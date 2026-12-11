@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:id="@+id/root"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layoutDirection="rtl"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/app_name"
+            android:textColor="@color/ink"
+            android:textSize="32sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="ستيكر متحرك فوق شريط الحالة يبين الشحن وسرعته"
+            android:textColor="@color/mut"
+            android:textSize="16sp" />
+
+        <!-- live preview, drawn like a status bar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="96dp"
+            android:background="@drawable/phone_bar"
+            android:gravity="center_vertical"
+            android:layoutDirection="ltr"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="10dp">
+
+            <TextView
+                android:id="@+id/clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="12:00"
+                android:textColor="@color/ink"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginStart="18dp"
+                android:background="@drawable/cam_dot" />
+
+            <com.batterybuddy.app.CharacterSticker
+                android:id="@+id/prevChar"
+                android:layout_width="78dp"
+                android:layout_height="76dp" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <com.batterybuddy.app.BatterySticker
+                android:id="@+id/prevBat"
+                android:layout_width="100dp"
+                android:layout_height="76dp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/live"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="16dp"
+            android:textColor="@color/ink"
+            android:textSize="16sp" />
+
+        <!-- service status -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                android:id="@+id/svcStatus"
+                style="@style/H"
+                android:text="الخدمة" />
+
+            <TextView
+                android:id="@+id/svcHelp"
+                style="@style/Note" />
+
+            <Button
+                android:id="@+id/btnSvc"
+                style="@style/BigBtn"
+                android:text="تفعيل الستيكر من إعدادات إمكانية الوصول" />
+
+            <Button
+                android:id="@+id/btnAppInfo"
+                style="@style/SmallBtn"
+                android:text="معلومات التطبيق (السماح بالإعدادات المقيدة)" />
+        </LinearLayout>
+
+        <!-- look -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/H"
+                android:text="الشكل" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/swEnabled"
+                style="@style/Sw"
+                android:text="إظهار الستيكر" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/swMa"
+                style="@style/Sw"
+                android:text="إظهار سرعة الشحن (mA)" />
+
+            <TextView
+                style="@style/Label"
+                android:text="الشخصية" />
+
+            <LinearLayout
+                android:id="@+id/chars"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+
+            <TextView
+                style="@style/Label"
+                android:text="لون البطارية" />
+
+            <LinearLayout
+                android:id="@+id/colors"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </LinearLayout>
+
+        <!-- position -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/H"
+                android:text="المكان والحجم" />
+
+            <TextView
+                style="@style/Note"
+                android:text="فعّل الخدمة وحرّك هنا وانت تشوف الستيكر فوق بشريط الحالة." />
+
+            <TextView android:id="@+id/lblSize" style="@style/Label" />
+            <SeekBar android:id="@+id/sbSize" style="@style/Sb" android:min="50" android:max="160" />
+
+            <TextView android:id="@+id/lblY" style="@style/Label" />
+            <SeekBar android:id="@+id/sbY" style="@style/Sb" android:min="-20" android:max="80" />
+
+            <TextView android:id="@+id/lblX1" style="@style/Label" />
+            <SeekBar android:id="@+id/sbX1" style="@style/Sb" android:min="0" android:max="320" />
+
+            <TextView android:id="@+id/lblX2" style="@style/Label" />
+            <SeekBar android:id="@+id/sbX2" style="@style/Sb" android:min="0" android:max="200" />
+        </LinearLayout>
+
+        <!-- custom media -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/H"
+                android:text="ستيكراتك الخاصة" />
+
+            <TextView
+                style="@style/Note"
+                android:text="اختار GIF أو WebP متحرك أو PNG بدون خلفية لكل حالة. إذا ما اخترت، تطلع الشخصية الجاهزة. ملف «الوضع العادي» يُستخدم لكل الحالات اللي ما إلها ملف." />
+
+            <LinearLayout
+                android:id="@+id/slots"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                style="@style/Note"
+                android:layout_marginTop="8dp"
+                android:text="الفيديو الشفاف (WebM أو MOV) أندرويد ما يعرضه بشفافية. حوّله إلى WebP متحرك (مثلاً بموقع ezgif.com ← Video to WebP) وتبقى الخلفية شفافة." />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

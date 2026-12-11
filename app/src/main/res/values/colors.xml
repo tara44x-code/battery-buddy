@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FFE3EC</color>
+    <color name="card">#FFFFFF</color>
+    <color name="ink">#1F2340</color>
+    <color name="mut">#6B5A66</color>
+    <color name="acc">#FF5D8F</color>
+    <color name="bolt">#FFC93C</color>
+    <color name="line">#F4C4D4</color>
+</resources>
