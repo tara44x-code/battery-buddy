@@ -16,8 +16,14 @@ data class BatteryState(
     val voltageMv: Int = 0,
     /** Minutes until full, or -1 when unknown / not charging. */
     val minutesToFull: Int = -1,
+    /** Watts measured on the charger side (sysfs), or -1 when the phone hides it. */
+    val inputW: Float = -1f,
 ) {
-    val watts: Float get() = currentMa * voltageMv / 1_000_000f
+    /** Power going into the battery itself. */
+    val batteryW: Float get() = currentMa * voltageMv / 1_000_000f
+
+    /** Best number we have: charger side when readable, otherwise battery side. */
+    val watts: Float get() = if (inputW > 0f) inputW else batteryW
 
     fun wattsText() = String.format(java.util.Locale.US, "%.1fW", watts)
 
@@ -87,7 +93,8 @@ object Battery {
         val full = status == BatteryManager.BATTERY_STATUS_FULL
         val mv = i.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0).let { if (it in 1..100) it * 1000 else it }
         val ma = if (charging) currentMa(ctx) else 0
-        return BatteryState(level, charging, full, ma, temp, mv, if (charging) minutesToFull(ctx, level, ma) else -1)
+        val inW = if (charging) PowerFiles.inputWatts() ?: -1f else -1f
+        return BatteryState(level, charging, full, ma, temp, mv, if (charging) minutesToFull(ctx, level, ma) else -1, inW)
     }
 
     /**

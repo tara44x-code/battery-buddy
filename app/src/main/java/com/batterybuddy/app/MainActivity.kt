@@ -93,8 +93,9 @@ class MainActivity : AppCompatActivity() {
         prevBat = findViewById(R.id.prevBat)
         live = findViewById(R.id.live)
         cards = findViewById(R.id.cards)
-        findViewById<TextView>(R.id.version).text = "النسخة ${versionName()} · ستيكر الشحن فوق شريط الحالة"
+        findViewById<TextView>(R.id.version).text = "النسخة ${versionName()} · تطوير مهند سات لنك"
 
+        buildDevCard()
         buildUpdateCard()
         buildServiceCard()
         buildCharacterCard()
@@ -111,7 +112,6 @@ class MainActivity : AppCompatActivity() {
 
         applyPreview()
         prevChar.reloadMedia(); prevBat.reloadMedia()
-        checkUpdate(silent = true)
     }
 
     override fun onResume() {
@@ -121,6 +121,7 @@ class MainActivity : AppCompatActivity() {
         )
         handler.post(ticker)
         updateService()
+        if (System.currentTimeMillis() - lastCheck > 10 * 60_000) checkUpdate(silent = true)
     }
 
     override fun onPause() {
@@ -227,6 +228,29 @@ class MainActivity : AppCompatActivity() {
     // cards
     // =====================================================================
 
+    /** Developer banner with the animated, transparent logo. */
+    private fun buildDevCard() {
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            background = ContextCompat.getDrawable(this@MainActivity, R.drawable.card)
+            setPadding(dp(12), dp(10), dp(12), dp(12))
+        }
+        val img = android.widget.ImageView(this).apply {
+            adjustViewBounds = true
+            contentDescription = "مهند سات لنك"
+            try {
+                val d = android.graphics.ImageDecoder.decodeDrawable(
+                    android.graphics.ImageDecoder.createSource(resources, R.raw.dev_logo),
+                )
+                setImageDrawable(d)
+                (d as? android.graphics.drawable.AnimatedImageDrawable)?.start()
+            } catch (_: Exception) { }
+        }
+        c.addView(img, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(130)))
+        c.addView(text("تطوير: مهند سات لنك", 16f, ink, bold = true).apply { gravity = Gravity.CENTER })
+        cards.addView(c, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(14) })
+    }
+
     private fun buildUpdateCard() {
         updateCard = card("⬆️ تحديث جديد")
         updateText = text("", 15f, mut)
@@ -322,6 +346,7 @@ class MainActivity : AppCompatActivity() {
         switchRow(c, "بطارية مزدوجة الخلايا (×2) — أغلب هواتف 65W وفوق", Prefs.DUAL, Prefs.dual(prefs)) { peakW = 0f; peakMa = 0 }
         seekRow(c, 50, 300, Prefs.cal(prefs), Prefs.CAL) { "تصحيح إضافي: ×${"%.2f".format(Locale.US, it / 100f)}" }
         addFull(c, button("تصفير أعلى قراءة") { peakW = 0f; peakMa = 0; updateLive() })
+        addFull(c, button("🔍 تشخيص القراءة (أرسله للمطور)", primary = true) { showDiagnostics() })
     }
 
     private fun buildAlertsCard() {
@@ -384,9 +409,16 @@ class MainActivity : AppCompatActivity() {
         refreshSlots()
     }
 
+    private lateinit var updateStatus: TextView
+    private var lastCheck = 0L
+
     private fun buildAboutCard() {
-        val c = card("حول التطبيق", "النسخة ${versionName()}")
+        val c = card("حول التطبيق", "النسخة ${versionName()}\nالمطوّر: مهند سات لنك")
+        updateStatus = text("", 14f, mut); addFull(c, updateStatus, 2)
         addFull(c, button("🔄 فحص التحديثات") { checkUpdate(silent = false) })
+        addFull(c, button("⬇️ تنزيل آخر نسخة من المتصفح") {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${Net.RELEASE}/BatteryBuddy.apk"))) } catch (_: Exception) { }
+        })
         addFull(c, button("صفحة المشروع على GitHub") {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${Net.REPO}"))) } catch (_: Exception) { }
         })
@@ -401,9 +433,9 @@ class MainActivity : AppCompatActivity() {
         prevChar.state = s; prevBat.state = s
         val sb = StringBuilder("🔋 ${s.level}%   🌡 ${"%.1f".format(Locale.US, s.tempC)}°")
         if (s.charging) {
-            if (s.watts > peakW) peakW = s.watts
-            if (s.currentMa > peakMa) peakMa = s.currentMa
+            if (s.watts > peakW) { peakW = s.watts; peakMa = s.currentMa }
             sb.append("\n⚡ ${s.currentMa} mA · ${s.wattsText()} — الشحن ${s.speedLabel}")
+            sb.append(if (s.inputW > 0f) "\n🔌 من الشاحن مباشرة · داخل البطارية ${"%.1f".format(Locale.US, s.batteryW)}W" else "\n🔋 القراءة من البطارية (الهاتف ما يكشف قراءة الشاحن)")
             sb.append("\n📈 أعلى قراءة: ${"%.1f".format(Locale.US, peakW)}W · $peakMa mA")
             val tt = s.timeText()
             if (tt.isNotEmpty()) sb.append(if (tt == "مكتمل") "\n✅ الشحن مكتمل" else "\n⏱ يكمل بعد $tt")
@@ -537,16 +569,23 @@ class MainActivity : AppCompatActivity() {
     // ---------- online ----------
 
     private fun checkUpdate(silent: Boolean) {
+        lastCheck = System.currentTimeMillis()
         if (!silent) toast("أفحص...")
+        updateStatus.text = "يفحص التحديثات..."
         Updater.check { r ->
+            val now = SimpleDateFormat("h:mm a", Locale.US).format(Date())
             r.onSuccess { info ->
+                updateStatus.text = "آخر فحص $now · أحدث نسخة ${info.name} · عندك ${versionName()}"
                 if (info.code > Updater.currentCode(this)) {
                     updateInfo = info
                     updateText.text = "النسخة ${info.name} جاهزة." + if (info.notes.isNotBlank()) "\n${info.notes}" else ""
                     updateBtn.text = "تنزيل وتنصيب"; updateBtn.isEnabled = true
                     updateCard.visibility = View.VISIBLE
                 } else if (!silent) toast("عندك آخر نسخة ✅")
-            }.onFailure { if (!silent) toast("ما كدرت أفحص. تأكد من الإنترنت.") }
+            }.onFailure {
+                updateStatus.text = "فشل الفحص $now: ${it.javaClass.simpleName} ${it.message ?: ""}"
+                if (!silent) toast("ما كدرت أفحص: ${it.message}")
+            }
         }
     }
 
@@ -575,6 +614,29 @@ class MainActivity : AppCompatActivity() {
                     .setItems(names) { _, i -> installPack(packs[i]) }
                     .setNegativeButton("إغلاق", null).show()
             }.onFailure { toast("ما كدرت أفتح المتجر. تأكد من الإنترنت.") }
+        }
+    }
+
+    private fun showDiagnostics() {
+        toast("يقرأ...")
+        Net.async({ Diagnostics.report(this) }) { r ->
+            val report = r.getOrElse { "خطأ: ${it.message}" }
+            val tv = TextView(this).apply {
+                text = report; textSize = 12f; setTextColor(ink); setTextIsSelectable(true)
+                typeface = android.graphics.Typeface.MONOSPACE
+                setPadding(dp(16), dp(8), dp(16), dp(8)); textDirection = View.TEXT_DIRECTION_LTR
+            }
+            val scroll = android.widget.ScrollView(this).apply { addView(tv) }
+            AlertDialog.Builder(this)
+                .setTitle("🔍 تشخيص القراءة")
+                .setView(scroll)
+                .setPositiveButton("نسخ") { _, _ ->
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("diagnostics", report))
+                    toast("انسخ ✅ الصقه بالمحادثة")
+                }
+                .setNegativeButton("إغلاق", null)
+                .show()
         }
     }
 
